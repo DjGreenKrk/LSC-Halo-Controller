@@ -1,6 +1,6 @@
 # Oficjalne nazwy efektów Halo (aplikacja Tuya, język polski)
 
-Źródło: dziewięć zrzutów ekranu dostarczonych przez użytkownika. Kolejność według listy w aplikacji. Zrzuty obejmują tylko widoczne pozycje; lista może być niepełna.
+Źródło: dziewięć zrzutów ekranu dostarczonych przez użytkownika. Kolejność według listy w aplikacji. Odczytano 44 unikalne nazwy. Zrzuty obejmują tylko widoczne pozycje; lista może być niepełna.
 
 ## Sceneria
 1. Islandzki niebieski
