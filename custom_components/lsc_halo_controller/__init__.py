@@ -6,6 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from .codec import encode_segment
+from .effects import DYNAMIC_PAYLOADS
 from homeassistant.helpers.storage import Store
 from homeassistant.components import websocket_api
 
@@ -108,6 +109,18 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         await hass.services.async_call("localtuya", "set_dp", {
             "device_id": device_id, "dp": 24, "value": payload,
         }, blocking=True)
+
+    async def set_dynamic_effect(call):
+        index = call.data["effect"]
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 55, "value": "scene",
+        }, blocking=True)
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 56, "value": DYNAMIC_PAYLOADS[index - 1],
+        }, blocking=True)
+
+    hass.services.async_register(DOMAIN, "set_dynamic_effect", set_dynamic_effect,
+        schema=vol.Schema({vol.Required("effect"): vol.All(vol.Coerce(int), vol.Range(min=1, max=44))}))
 
     hass.services.async_register(DOMAIN, "set_power", set_power,
         schema=vol.Schema({vol.Required("on"): cv.boolean}))
