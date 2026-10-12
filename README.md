@@ -44,3 +44,22 @@ python -m pytest -q
 ## Source
 
 Reverse engineered from locally observed Tuya DP status and two successful manual DP61 write tests. No credentials belong in this repository.
+
+## Interactive Lovelace ring (v0.2.0 experimental)
+
+The card is a separate frontend resource and uses the already installed `lsc_halo_controller.set_segment` action. **The Python backend does not need to be updated from v0.1.0 for this card.**
+
+1. Copy `www/lsc-halo-card.js` from this repository to `/config/www/lsc-halo-card.js` on Home Assistant.
+2. In **Settings → Dashboards → Resources** add a **JavaScript module** at `/local/lsc-halo-card.js?v=2`. If Resources is hidden, enable advanced mode in your HA user profile.
+3. Add a **Manual** card to a dashboard:
+
+```yaml
+type: custom:lsc-halo-card
+title: Halo — edytor 12 segmentów
+```
+
+4. Pick a color and brightness, then click a segment to paint it. The button also paints the currently selected segment.
+
+**State caveat:** grey segments mean **unknown**, not off. The frontend only remembers colors successfully sent from this card during the current page session. It cannot reconstruct the lamp's full state from DP61, and other dashboards, browser sessions and the LSC app are not synchronized. Do not use this UI as a reliable representation of actual physical state. The backend currently sends one command per click.
+
+**Known limitation:** the card has no persistence, multi-segment batching, preset playback, or physical state feedback yet. Those features require separate design and testing.
