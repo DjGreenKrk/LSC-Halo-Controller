@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.2.0
+/* LSC Halo Controller - experimental Lovelace card v0.3.0
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -11,6 +11,8 @@ class LSCHaloCard extends HTMLElement {
     this.paint = "#ff0000";
     this.brightness = 100;
     this.busy = false;
+    this.mode = "colour";
+    this.solid = "#ff0000";
     this.message = "Stan segmentów nieznany. Kliknij segment, aby go pomalować.";
   }
   setConfig(config) {
@@ -51,6 +53,18 @@ class LSCHaloCard extends HTMLElement {
     }catch(e){this.message=`Błąd segmentu ${i+1}: ${e.message||String(e)}`;}
     finally{this.busy=false;this.render();}
   }
+  async command(service, data, success) {
+    if (this.busy || !this._hass) return;
+    this.busy = true;
+    this.message = "Wysyłanie polecenia…";
+    this.render();
+    try {
+      await this._hass.callService("lsc_halo_controller", service, data);
+      if (success) success();
+      this.message = "Polecenie wysłane; nie jest to potwierdzenie stanu lampy.";
+    } catch(e) { this.message = "Błąd: " + (e.message || String(e)); }
+    finally { this.busy = false; this.render(); }
+  }
   render(){
     if(!this.config) return;
     const root=this.shadowRoot;
@@ -68,6 +82,7 @@ class LSCHaloCard extends HTMLElement {
       input[type=range]{width:100%}
       .status{font-size:.85rem;min-height:2.5em}
       .hint{font-size:.78rem}
+      select{padding:7px;border-radius:7px;background:var(--card-background-color);color:var(--primary-text-color)}
       button{padding:9px 12px;border-radius:9px;border:1px solid var(--divider-color,#aaa);background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer}
       button:disabled{opacity:.5}
     </style>
@@ -80,6 +95,12 @@ class LSCHaloCard extends HTMLElement {
           <text x="120" y="134" text-anchor="middle" fill="var(--secondary-text-color)" font-size="12">12 segmentów</text>
         </svg>
         <div class="panel">
+          <p><strong>Sterowanie Halo</strong></p>
+          <p><button id="powerOn">Włącz</button> <button id="powerOff">Wyłącz</button></p>
+          <label>Tryb <select id="mode"><option value="colour">Kolor</option><option value="scene">Sceny</option><option value="music">Muzyka</option></select></label>
+          <label>Jednolity kolor <input id="solidColor" type="color"></label>
+          <p><button id="solidApply">Ustaw cały pierścień</button></p>
+          <hr><p><strong>Malowanie segmentów</strong></p>
           <p>Wybrany segment: <strong>${this.selected+1}</strong></p>
           <label>Kolor <input id="color" type="color" value="${this.paint}"></label>
           <label>Jasność: <output id="brightnessLabel">${this.brightness}%</output></label>
@@ -92,6 +113,26 @@ class LSCHaloCard extends HTMLElement {
     </ha-card>`;
     root.querySelector("h3").textContent=this.config.title||"LSC Halo Controller";
     root.querySelector(".status").textContent=this.message;
+    root.querySelector("#powerOn").disabled=this.busy;
+    root.querySelector("#powerOff").disabled=this.busy;
+    root.querySelector("#solidApply").disabled=this.busy;
+    root.querySelector("#mode").disabled=this.busy;
+    root.querySelector("#mode").value=this.mode;
+    root.querySelector("#solidColor").value=this.solid;
+    root.querySelector("#powerOn").addEventListener("click",()=>this.command("set_power",{"on":true}));
+    root.querySelector("#powerOff").addEventListener("click",()=>this.command("set_power",{"on":false}));
+    root.querySelector("#mode").addEventListener("change",e=>{
+      const mode=e.target.value;
+      this.command("set_mode",{mode},()=>{this.mode=mode;});
+    });
+    root.querySelector("#solidColor").addEventListener("input",e=>{this.solid=e.target.value;});
+    root.querySelector("#solidApply").addEventListener("click",()=>{
+      const hsv=this.hsv(this.solid);
+      this.command("set_color",{...hsv,brightness:Math.round(this.brightness*10)},()=>{
+        this.mode="colour";
+        this.colors=Array(12).fill(null);
+      });
+    });
     root.querySelector("#color").addEventListener("input",e=>{this.paint=e.target.value;});
     root.querySelector("#brightness").addEventListener("input",e=>{this.brightness=Number(e.target.value);root.querySelector("#brightnessLabel").textContent=this.brightness+"%";});
     root.querySelector("#paint").addEventListener("click",()=>this.paintSegment(this.selected));
