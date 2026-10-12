@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.6.0
+/* LSC Halo Controller - experimental Lovelace card v0.7.0
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -18,6 +18,7 @@ class LSCHaloCard extends HTMLElement {
     this.presetName = "";
     this.chosenPreset = "";
     this.selectedEffect = 0;
+    this.selectedCombination = 0;
     this.message = "Stan segmentów nieznany. Kliknij segment, aby go pomalować.";
   }
   setConfig(config) {
@@ -150,6 +151,10 @@ class LSCHaloCard extends HTMLElement {
           <hr><p><strong>Fabryczne efekty Tuya (44)</strong></p>
           <label>Efekt <select id="effectSelect">${LSCHaloCard.effects.map((name,i)=>`<option value="${i}">${i+1}. ${name}</option>`).join("")}</select></label>
           <p><button id="applyEffect">Uruchom efekt</button></p><p class="hint">Eksperymentalne mapowanie 1:1: kolejność nazw Tuya odpowiada kolejności przechwyconych DP56. Podgląd pierścienia nie odwzorowuje animacji.</p>
+          <hr><p><strong>Kombinacje statyczne Tuya (22)</strong></p>
+          <label>Kombinacja <select id="combinationSelect">${Array.from({length:22},(_,i)=>`<option value="${i}">Kombinacja ${String(i+1).padStart(2,"0")}</option>`).join("")}</select></label>
+          <p><button id="applyCombination">Ustaw kombinację</button></p>
+          <p class="hint">Oryginalne dane DP61. Podgląd 12 segmentów nie odzwierciedla automatycznie kombinacji.</p>
           <hr><p><strong>Malowanie segmentów</strong></p>
           <p>Wybrany segment: <strong>${this.selected+1}</strong></p>
           <label>Kolor <input id="color" type="color" value="${this.paint}"></label>
@@ -193,6 +198,10 @@ class LSCHaloCard extends HTMLElement {
     root.querySelector("#applyEffect").disabled=this.busy;
     root.querySelector("#applyEffect").addEventListener("click",()=>this.command("set_dynamic_effect",{effect:this.selectedEffect+1},()=>{this.mode="scene";}));
     root.querySelector("#effectSelect").addEventListener("change",e=>{this.selectedEffect=Number(e.target.value);});
+    root.querySelector("#combinationSelect").value=String(this.selectedCombination);
+    root.querySelector("#combinationSelect").addEventListener("change",e=>{this.selectedCombination=Number(e.target.value);});
+    root.querySelector("#applyCombination").disabled=this.busy;
+    root.querySelector("#applyCombination").addEventListener("click",()=>this.command("set_static_combination",{combination:this.selectedCombination+1},()=>{this.mode="colour";this.displayOverride=null;}));
     root.querySelector("#presetName").value=this.presetName;
     root.querySelector("#presetName").addEventListener("input",e=>{this.presetName=e.target.value;});
     const names=Object.keys(this.presets);
