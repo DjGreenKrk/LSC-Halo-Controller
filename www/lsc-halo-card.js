@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.3.1
+/* LSC Halo Controller - experimental Lovelace card v0.3.2
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -13,6 +13,7 @@ class LSCHaloCard extends HTMLElement {
     this.busy = false;
     this.mode = "colour";
     this.solid = "#ff0000";
+    this.displayOverride = null;
     this.message = "Stan segmentów nieznany. Kliknij segment, aby go pomalować.";
   }
   setConfig(config) {
@@ -49,6 +50,7 @@ class LSCHaloCard extends HTMLElement {
         segment:i+1,hue:hsv.hue,saturation:hsv.saturation,brightness:Math.round(this.brightness*10)
       });
       this.colors[i]={color:this.paint,brightness:this.brightness};
+      this.displayOverride = null;
       this.message=`Segment ${i+1}: polecenie wysłane. Brak potwierdzenia stanu fizycznego.`;
     }catch(e){this.message=`Błąd segmentu ${i+1}: ${e.message||String(e)}`;}
     finally{this.busy=false;this.render();}
@@ -90,7 +92,7 @@ class LSCHaloCard extends HTMLElement {
       <h3></h3>
       <div class="layout">
         <svg viewBox="0 0 240 240" role="group" aria-label="12 segmentów Halo">
-          ${this.colors.map((entry,i)=>`<path d="${this.path(i)}" data-index="${i}" tabindex="0" role="button" aria-label="Pomaluj segment ${i+1}" aria-disabled="${this.busy}" fill="${entry?entry.color:"#777777"}" opacity="${entry?Math.max(.15,entry.brightness/100):.35}" stroke-width="${i===this.selected?4:2}"><title>Segment ${i+1}${entry?" — kolor ustawiony w tej karcie":" — stan nieznany"}</title></path>`).join("")}
+          ${this.colors.map((entry,i)=>`<path d="${this.path(i)}" data-index="${i}" tabindex="0" role="button" aria-label="Pomaluj segment ${i+1}" aria-disabled="${this.busy}" fill="${this.displayOverride?this.displayOverride.color:(entry?entry.color:"#777777")}" opacity="${this.displayOverride?Math.max(.15,this.displayOverride.brightness/100):(entry?Math.max(.15,entry.brightness/100):.35)}" stroke-width="${i===this.selected?4:2}"><title>Segment ${i+1}${entry?" — kolor ustawiony w tej karcie":" — stan nieznany"}</title></path>`).join("")}
           <text x="120" y="114" text-anchor="middle" fill="var(--primary-text-color)" font-size="15">HALO</text>
           <text x="120" y="134" text-anchor="middle" fill="var(--secondary-text-color)" font-size="12">12 segmentów</text>
         </svg>
@@ -107,7 +109,7 @@ class LSCHaloCard extends HTMLElement {
           <input id="brightness" type="range" min="0" max="100" value="${this.brightness}">
           <p><button id="paint" ${this.busy?"disabled":""}>Pomaluj wybrany segment</button></p>
           <p class="status" aria-live="polite"></p>
-          <p class="hint">Pierścień pokazuje zapamiętany projekt segmentów, nie aktualny stan lampy. Jednolity kolor i inne tryby nie kasują projektu. Po przełączeniu trybu projekt trzeba ponownie wysłać do lampy. Szare pola = stan nieznany.</p>
+          <p class="hint">Pierścień pokazuje ostatni kolor wysłany z tej karty lub roboczy projekt segmentów, nie odczyt fizycznego stanu lampy. Jednolity kolor nie kasuje projektu. Zmiany z innych aplikacji nie są synchronizowane.</p>
         </div>
       </div>
     </ha-card>`;
@@ -130,7 +132,8 @@ class LSCHaloCard extends HTMLElement {
       const hsv=this.hsv(this.solid);
       this.command("set_color",{...hsv,brightness:Math.round(this.brightness*10)},()=>{
         this.mode="colour";
-        // Keep the segment design as an editable draft; solid color only changes the lamp mode.
+        this.displayOverride={color:this.solid,brightness:this.brightness};
+        // Preserve segment design, but display the last successful whole-ring command.
       });
     });
     root.querySelector("#color").addEventListener("input",e=>{this.paint=e.target.value;});
