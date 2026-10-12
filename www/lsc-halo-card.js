@@ -1,0 +1,107 @@
+/* LSC Halo Controller - experimental Lovelace card v0.2.0
+ * The card intentionally does not claim to read the actual segment colors.
+ * Its state is only a local working canvas and is not synchronized across browsers.
+ */
+class LSCHaloCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode:"open"});
+    this.colors = Array(12).fill(null);
+    this.selected = 0;
+    this.paint = "#ff0000";
+    this.brightness = 100;
+    this.busy = false;
+    this.message = "Stan segmentów nieznany. Kliknij segment, aby go pomalować.";
+  }
+  setConfig(config) {
+    if (config.type !== "custom:lsc-halo-card") throw new Error("Invalid card type");
+    this.config = config;
+    this.render();
+  }
+  set hass(value) { this._hass = value; }
+  getCardSize() { return 5; }
+  static getStubConfig() { return {type:"custom:lsc-halo-card",title:"Halo — 12 segmentów"}; }
+  hsv(hex) {
+    const r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+    const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+    let h=0;
+    if(d){if(max===r)h=((g-b)/d)%6;else if(max===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
+    return {hue:Math.round(h),saturation:Math.round((max===0?0:d/max)*1000)};
+  }
+  path(i) {
+    const a=(i*30-105)*Math.PI/180,b=((i+1)*30-105)*Math.PI/180;
+    const p=(radius,ang)=>[120+radius*Math.cos(ang),120+radius*Math.sin(ang)];
+    const o1=p(105,a),o2=p(105,b),i2=p(63,b),i1=p(63,a);
+    return `M ${o1.join(" ")} A 105 105 0 0 1 ${o2.join(" ")} L ${i2.join(" ")} A 63 63 0 0 0 ${i1.join(" ")} Z`;
+  }
+  async paintSegment(i) {
+    if(this.busy) return;
+    if(!this._hass){this.message="Brak połączenia z Home Assistant.";this.render();return;}
+    this.selected=i;
+    this.busy=true;
+    this.message=`Wysyłanie koloru do segmentu ${i+1}…`;
+    this.render();
+    try{
+      const hsv=this.hsv(this.paint);
+      await this._hass.callService("lsc_halo_controller","set_segment",{
+        segment:i+1,hue:hsv.hue,saturation:hsv.saturation,brightness:Math.round(this.brightness*10)
+      });
+      this.colors[i]={color:this.paint,brightness:this.brightness};
+      this.message=`Segment ${i+1}: polecenie wysłane. Brak potwierdzenia stanu fizycznego.`;
+    }catch(e){this.message=`Błąd segmentu ${i+1}: ${e.message||String(e)}`;}
+    finally{this.busy=false;this.render();}
+  }
+  render(){
+    if(!this.config) return;
+    const root=this.shadowRoot;
+    root.innerHTML=`<style>
+      :host{display:block}ha-card{padding:18px;display:block}
+      h3{margin:0 0 8px;font-size:1.1rem}p{margin:6px 0;color:var(--secondary-text-color)}
+      .layout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px}
+      svg{width:min(100%,310px);height:auto;touch-action:manipulation}
+      path{stroke:var(--card-background-color,#fff);stroke-width:2;cursor:pointer;transition:opacity .1s}
+      path:focus{outline:none;stroke:var(--primary-color,#03a9f4);stroke-width:4}
+      path[aria-disabled="true"]{cursor:wait}
+      .panel{min-width:180px;flex:1;max-width:300px}
+      label{display:flex;justify-content:space-between;align-items:center;margin:14px 0;gap:12px}
+      input[type=color]{width:72px;height:42px;border:0;background:transparent;cursor:pointer}
+      input[type=range]{width:100%}
+      .status{font-size:.85rem;min-height:2.5em}
+      .hint{font-size:.78rem}
+      button{padding:9px 12px;border-radius:9px;border:1px solid var(--divider-color,#aaa);background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer}
+      button:disabled{opacity:.5}
+    </style>
+    <ha-card>
+      <h3></h3>
+      <div class="layout">
+        <svg viewBox="0 0 240 240" role="group" aria-label="12 segmentów Halo">
+          ${this.colors.map((entry,i)=>`<path d="${this.path(i)}" data-index="${i}" tabindex="0" role="button" aria-label="Pomaluj segment ${i+1}" aria-disabled="${this.busy}" fill="${entry?entry.color:"#777777"}" opacity="${entry?Math.max(.15,entry.brightness/100):.35}" stroke-width="${i===this.selected?4:2}"><title>Segment ${i+1}${entry?" — kolor ustawiony w tej karcie":" — stan nieznany"}</title></path>`).join("")}
+          <text x="120" y="114" text-anchor="middle" fill="var(--primary-text-color)" font-size="15">HALO</text>
+          <text x="120" y="134" text-anchor="middle" fill="var(--secondary-text-color)" font-size="12">12 segmentów</text>
+        </svg>
+        <div class="panel">
+          <p>Wybrany segment: <strong>${this.selected+1}</strong></p>
+          <label>Kolor <input id="color" type="color" value="${this.paint}"></label>
+          <label>Jasność: <output id="brightnessLabel">${this.brightness}%</output></label>
+          <input id="brightness" type="range" min="0" max="100" value="${this.brightness}">
+          <p><button id="paint" ${this.busy?"disabled":""}>Pomaluj wybrany segment</button></p>
+          <p class="status" aria-live="polite"></p>
+          <p class="hint">Szare pola = stan nieznany. Karta nie odczytuje faktycznych kolorów lampy i nie synchronizuje się między urządzeniami.</p>
+        </div>
+      </div>
+    </ha-card>`;
+    root.querySelector("h3").textContent=this.config.title||"LSC Halo Controller";
+    root.querySelector(".status").textContent=this.message;
+    root.querySelector("#color").addEventListener("input",e=>{this.paint=e.target.value;});
+    root.querySelector("#brightness").addEventListener("input",e=>{this.brightness=Number(e.target.value);root.querySelector("#brightnessLabel").textContent=this.brightness+"%";});
+    root.querySelector("#paint").addEventListener("click",()=>this.paintSegment(this.selected));
+    root.querySelectorAll("path").forEach(path=>{
+      const i=Number(path.dataset.index);
+      path.addEventListener("click",()=>this.paintSegment(i));
+      path.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();this.paintSegment(i);}});
+    });
+  }
+}
+if(!customElements.get("lsc-halo-card")) customElements.define("lsc-halo-card",LSCHaloCard);
+window.customCards=window.customCards||[];
+window.customCards.push({type:"lsc-halo-card",name:"LSC Halo Controller",description:"Experimental 12-segment Halo painter"});
