@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.5.0
+/* LSC Halo Controller - experimental Lovelace card v0.6.0
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -149,7 +149,7 @@ class LSCHaloCard extends HTMLElement {
           <p><button id="solidApply">Ustaw cały pierścień</button></p>
           <hr><p><strong>Fabryczne efekty Tuya (44)</strong></p>
           <label>Efekt <select id="effectSelect">${LSCHaloCard.effects.map((name,i)=>`<option value="${i}">${i+1}. ${name}</option>`).join("")}</select></label>
-          <p class="hint">Nazwy i kolejność potwierdzone. Sterowanie konkretnymi efektami będzie dostępne po przypisaniu pełnych danych DP56 — same numery nie wystarczą.</p>
+          <p><button id="applyEffect">Uruchom efekt</button></p><p class="hint">Eksperymentalne mapowanie 1:1: kolejność nazw Tuya odpowiada kolejności przechwyconych DP56. Podgląd pierścienia nie odwzorowuje animacji.</p>
           <hr><p><strong>Malowanie segmentów</strong></p>
           <p>Wybrany segment: <strong>${this.selected+1}</strong></p>
           <label>Kolor <input id="color" type="color" value="${this.paint}"></label>
@@ -190,6 +190,8 @@ class LSCHaloCard extends HTMLElement {
       });
     });
     root.querySelector("#effectSelect").value=String(this.selectedEffect);
+    root.querySelector("#applyEffect").disabled=this.busy;
+    root.querySelector("#applyEffect").addEventListener("click",()=>this.command("set_dynamic_effect",{effect:this.selectedEffect+1},()=>{this.mode="scene";}));
     root.querySelector("#effectSelect").addEventListener("change",e=>{this.selectedEffect=Number(e.target.value);});
     root.querySelector("#presetName").value=this.presetName;
     root.querySelector("#presetName").addEventListener("input",e=>{this.presetName=e.target.value;});
