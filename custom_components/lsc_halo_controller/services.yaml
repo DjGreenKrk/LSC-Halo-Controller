@@ -118,3 +118,16 @@ set_dynamic_effect:
           max: 44
           step: 1
           mode: box
+
+set_static_combination:
+  name: Apply factory static Halo combination
+  description: Original captured DP61 payload, combinations 1 through 22.
+  fields:
+    combination:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 22
+          step: 1
+          mode: box
