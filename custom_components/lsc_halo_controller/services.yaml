@@ -80,3 +80,28 @@ set_segment:
           max: 1000
           step: 1
           mode: box
+
+save_preset:
+  name: Save Halo project
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    segments:
+      required: true
+      example: '[null, null, null, null, null, null, null, null, null, null, null, null]'
+delete_preset:
+  name: Delete Halo project
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+apply_preset:
+  name: Apply Halo project
+  fields:
+    name:
+      required: true
+      selector:
+        text:
