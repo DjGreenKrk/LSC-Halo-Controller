@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.4.0
+/* LSC Halo Controller - experimental Lovelace card v0.5.0
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -17,6 +17,7 @@ class LSCHaloCard extends HTMLElement {
     this.presets = {};
     this.presetName = "";
     this.chosenPreset = "";
+    this.selectedEffect = 0;
     this.message = "Stan segmentów nieznany. Kliknij segment, aby go pomalować.";
   }
   setConfig(config) {
@@ -146,6 +147,9 @@ class LSCHaloCard extends HTMLElement {
           <label>Tryb <select id="mode"><option value="colour">Kolor</option><option value="scene">Sceny</option><option value="music">Muzyka</option></select></label>
           <label>Jednolity kolor <input id="solidColor" type="color"></label>
           <p><button id="solidApply">Ustaw cały pierścień</button></p>
+          <hr><p><strong>Fabryczne efekty Tuya (44)</strong></p>
+          <label>Efekt <select id="effectSelect">${LSCHaloCard.effects.map((name,i)=>`<option value="${i}">${i+1}. ${name}</option>`).join("")}</select></label>
+          <p class="hint">Nazwy i kolejność potwierdzone. Sterowanie konkretnymi efektami będzie dostępne po przypisaniu pełnych danych DP56 — same numery nie wystarczą.</p>
           <hr><p><strong>Malowanie segmentów</strong></p>
           <p>Wybrany segment: <strong>${this.selected+1}</strong></p>
           <label>Kolor <input id="color" type="color" value="${this.paint}"></label>
@@ -185,6 +189,8 @@ class LSCHaloCard extends HTMLElement {
         // Preserve segment design, but display the last successful whole-ring command.
       });
     });
+    root.querySelector("#effectSelect").value=String(this.selectedEffect);
+    root.querySelector("#effectSelect").addEventListener("change",e=>{this.selectedEffect=Number(e.target.value);});
     root.querySelector("#presetName").value=this.presetName;
     root.querySelector("#presetName").addEventListener("input",e=>{this.presetName=e.target.value;});
     const names=Object.keys(this.presets);
@@ -204,6 +210,7 @@ class LSCHaloCard extends HTMLElement {
     });
   }
 }
+LSCHaloCard.effects=["Islandzki niebieski","Ekspres Lodowcowy","Morze chmur","Fajerwerki na morzu","Chatka w śniegu","Noc świetlików","Northland","Trawa","Zorza polarna","Późna jesień","Meteor snów","Wczesna wiosna","Wiosenna wycieczka","Nocna obsługa","Dzwonek wietrzny","Światła miasta","Kolorowe kulki","Letni pociąg","Wigilia","Morze Snów","Gra","Wakacje","Praca","Impreza","Trend","Sport","Medytacja","Randki","Boże Narodzenie","Walentynki","Halloween","Dzień Dziękczynienia","Dzień Lasu","Dzień Matki","Dzień Ojca","Dzień Piłki Nożnej","Letnia idylla","Marzenie o morzu","Kochaj i śnij","Wiosenne wędkowanie","Neonowy świat","Kraina snów","Letni wiatr","Podróż po planetach"];
 if(!customElements.get("lsc-halo-card")) customElements.define("lsc-halo-card",LSCHaloCard);
 window.customCards=window.customCards||[];
 window.customCards.push({type:"lsc-halo-card",name:"LSC Halo Controller",description:"Experimental 12-segment Halo painter"});
