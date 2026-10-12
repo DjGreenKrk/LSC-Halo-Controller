@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.3.0
+/* LSC Halo Controller - experimental Lovelace card v0.3.1
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -107,7 +107,7 @@ class LSCHaloCard extends HTMLElement {
           <input id="brightness" type="range" min="0" max="100" value="${this.brightness}">
           <p><button id="paint" ${this.busy?"disabled":""}>Pomaluj wybrany segment</button></p>
           <p class="status" aria-live="polite"></p>
-          <p class="hint">Szare pola = stan nieznany. Karta nie odczytuje faktycznych kolorów lampy i nie synchronizuje się między urządzeniami.</p>
+          <p class="hint">Pierścień pokazuje zapamiętany projekt segmentów, nie aktualny stan lampy. Jednolity kolor i inne tryby nie kasują projektu. Po przełączeniu trybu projekt trzeba ponownie wysłać do lampy. Szare pola = stan nieznany.</p>
         </div>
       </div>
     </ha-card>`;
@@ -130,7 +130,7 @@ class LSCHaloCard extends HTMLElement {
       const hsv=this.hsv(this.solid);
       this.command("set_color",{...hsv,brightness:Math.round(this.brightness*10)},()=>{
         this.mode="colour";
-        this.colors=Array(12).fill(null);
+        // Keep the segment design as an editable draft; solid color only changes the lamp mode.
       });
     });
     root.querySelector("#color").addEventListener("input",e=>{this.paint=e.target.value;});
