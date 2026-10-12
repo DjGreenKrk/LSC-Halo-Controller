@@ -32,6 +32,37 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         }, blocking=True)
         _LOGGER.debug("DP61 command sent for segment %s", call.data["segment"])
 
+    async def set_power(call):
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 54, "value": call.data["on"],
+        }, blocking=True)
+
+    async def set_mode(call):
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 55, "value": call.data["mode"],
+        }, blocking=True)
+
+    async def set_color(call):
+        # DP24: 12 hex digits, HHHHSSSSVVVV (HSV Tuya scale).
+        h, s, v = (call.data[k] for k in ("hue", "saturation", "brightness"))
+        payload = f"{h:04x}{s:04x}{v:04x}"
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 55, "value": "colour",
+        }, blocking=True)
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 24, "value": payload,
+        }, blocking=True)
+
+    hass.services.async_register(DOMAIN, "set_power", set_power,
+        schema=vol.Schema({vol.Required("on"): cv.boolean}))
+    hass.services.async_register(DOMAIN, "set_mode", set_mode,
+        schema=vol.Schema({vol.Required("mode"): vol.In(("colour", "scene", "music"))}))
+    hass.services.async_register(DOMAIN, "set_color", set_color,
+        schema=vol.Schema({
+            vol.Required("hue"): vol.All(vol.Coerce(int), vol.Range(min=0, max=360)),
+            vol.Required("saturation"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1000)),
+            vol.Required("brightness"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1000)),
+        }))
     hass.services.async_register(
         DOMAIN, "set_segment", set_segment,
         schema=vol.Schema({
