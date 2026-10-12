@@ -1,3 +1,45 @@
+set_power:
+  name: Halo power
+  fields:
+    "on":
+      required: true
+      selector:
+        boolean:
+set_mode:
+  name: Halo mode
+  fields:
+    mode:
+      required: true
+      selector:
+        select:
+          options:
+            - colour
+            - scene
+            - music
+set_color:
+  name: Halo solid HSV color
+  fields:
+    hue:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 360
+          mode: box
+    saturation:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+    brightness:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
 set_segment:
   name: Set Halo segment
   description: Send an experimental DP61 HSV command to one of 12 Halo segments.
