@@ -105,3 +105,16 @@ apply_preset:
       required: true
       selector:
         text:
+
+set_dynamic_effect:
+  name: Run factory dynamic Halo effect
+  description: Experimental 1:1 mapping from captured DP56 scan order to Tuya effect list.
+  fields:
+    effect:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 44
+          step: 1
+          mode: box
