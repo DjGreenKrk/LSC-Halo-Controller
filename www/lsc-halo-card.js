@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.3.2
+/* LSC Halo Controller - experimental Lovelace card v0.4.0
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -14,6 +14,9 @@ class LSCHaloCard extends HTMLElement {
     this.mode = "colour";
     this.solid = "#ff0000";
     this.displayOverride = null;
+    this.presets = {};
+    this.presetName = "";
+    this.chosenPreset = "";
     this.message = "Stan segmentów nieznany. Kliknij segment, aby go pomalować.";
   }
   setConfig(config) {
@@ -21,7 +24,48 @@ class LSCHaloCard extends HTMLElement {
     this.config = config;
     this.render();
   }
-  set hass(value) { this._hass = value; }
+  set hass(value) {
+    const first = !this._hass;
+    this._hass = value;
+    if (first) this.refreshPresets();
+  }
+  async refreshPresets() {
+    if (!this._hass) return;
+    try {
+      this.presets = await this._hass.callWS({type:"lsc_halo_controller/presets"});
+      this.render();
+    } catch(e) { this.message="Nie można pobrać projektów: "+(e.message||e); this.render(); }
+  }
+  async savePreset() {
+    const name=this.presetName.trim();
+    if(!name) {this.message="Podaj nazwę projektu.";this.render();return;}
+    const segments=this.colors.map(entry=>{
+      if(!entry)return null;
+      const hsv=this.hsv(entry.color);
+      return {...hsv,brightness:Math.round(entry.brightness*10)};
+    });
+    await this.command("save_preset",{name,segments},()=>{this.chosenPreset=name;});
+    await this.refreshPresets();
+  }
+  async applyPreset() {
+    const name=this.chosenPreset;
+    if(!name||!this.presets[name])return;
+    await this.command("apply_preset",{name},()=>{
+      this.colors=this.presets[name].map(item=>{
+        if(!item)return null;
+        const h=item.hue/60,s=item.saturation/1000,v=1;
+        const c=v*s,x=c*(1-Math.abs(h%2-1)),m=v-c;
+        const rgb=h<1?[c,x,0]:h<2?[x,c,0]:h<3?[0,c,x]:h<4?[0,x,c]:h<5?[x,0,c]:[c,0,x];
+        return {color:"#"+rgb.map(n=>Math.round((n+m)*255).toString(16).padStart(2,"0")).join(""),brightness:item.brightness/10};
+      });
+      this.displayOverride=null;
+    });
+  }
+  async deletePreset() {
+    if(!this.chosenPreset)return;
+    await this.command("delete_preset",{name:this.chosenPreset},()=>{this.chosenPreset="";});
+    await this.refreshPresets();
+  }
   getCardSize() { return 5; }
   static getStubConfig() { return {type:"custom:lsc-halo-card",title:"Halo — 12 segmentów"}; }
   hsv(hex) {
@@ -108,6 +152,11 @@ class LSCHaloCard extends HTMLElement {
           <label>Jasność: <output id="brightnessLabel">${this.brightness}%</output></label>
           <input id="brightness" type="range" min="0" max="100" value="${this.brightness}">
           <p><button id="paint" ${this.busy?"disabled":""}>Pomaluj wybrany segment</button></p>
+          <hr><p><strong>Zapisane projekty</strong></p>
+          <label>Nazwa <input id="presetName" type="text" maxlength="60"></label>
+          <p><button id="savePreset">Zapisz projekt</button></p>
+          <label>Projekt <select id="presetSelect"><option value="">Wybierz…</option>${Object.keys(this.presets).map((name,i)=>`<option value="${i}">${name.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}</option>`).join("")}</select></label>
+          <p><button id="applyPreset">Przywróć na lampie</button> <button id="deletePreset">Usuń</button></p>
           <p class="status" aria-live="polite"></p>
           <p class="hint">Pierścień pokazuje ostatni kolor wysłany z tej karty lub roboczy projekt segmentów, nie odczyt fizycznego stanu lampy. Jednolity kolor nie kasuje projektu. Zmiany z innych aplikacji nie są synchronizowane.</p>
         </div>
@@ -136,6 +185,15 @@ class LSCHaloCard extends HTMLElement {
         // Preserve segment design, but display the last successful whole-ring command.
       });
     });
+    root.querySelector("#presetName").value=this.presetName;
+    root.querySelector("#presetName").addEventListener("input",e=>{this.presetName=e.target.value;});
+    const names=Object.keys(this.presets);
+    root.querySelector("#presetSelect").value=String(names.indexOf(this.chosenPreset));
+    root.querySelector("#presetSelect").addEventListener("change",e=>{this.chosenPreset=names[Number(e.target.value)]||"";});
+    for(const id of ["savePreset","applyPreset","deletePreset"])root.querySelector("#"+id).disabled=this.busy;
+    root.querySelector("#savePreset").addEventListener("click",()=>this.savePreset());
+    root.querySelector("#applyPreset").addEventListener("click",()=>this.applyPreset());
+    root.querySelector("#deletePreset").addEventListener("click",()=>this.deletePreset());
     root.querySelector("#color").addEventListener("input",e=>{this.paint=e.target.value;});
     root.querySelector("#brightness").addEventListener("input",e=>{this.brightness=Number(e.target.value);root.querySelector("#brightnessLabel").textContent=this.brightness+"%";});
     root.querySelector("#paint").addEventListener("click",()=>this.paintSegment(this.selected));
