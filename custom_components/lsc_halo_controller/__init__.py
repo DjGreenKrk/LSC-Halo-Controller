@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from .codec import encode_segment
-from .effects import DYNAMIC_PAYLOADS
+from .effects import DYNAMIC_PAYLOADS, STATIC_PAYLOADS
 from homeassistant.helpers.storage import Store
 from homeassistant.components import websocket_api
 
@@ -118,6 +118,18 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         await hass.services.async_call("localtuya", "set_dp", {
             "device_id": device_id, "dp": 56, "value": DYNAMIC_PAYLOADS[index - 1],
         }, blocking=True)
+
+    async def set_static_combination(call):
+        index = call.data["combination"]
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 55, "value": "colour",
+        }, blocking=True)
+        await hass.services.async_call("localtuya", "set_dp", {
+            "device_id": device_id, "dp": 61, "value": STATIC_PAYLOADS[index - 1],
+        }, blocking=True)
+
+    hass.services.async_register(DOMAIN, "set_static_combination", set_static_combination,
+        schema=vol.Schema({vol.Required("combination"): vol.All(vol.Coerce(int), vol.Range(min=1, max=22))}))
 
     hass.services.async_register(DOMAIN, "set_dynamic_effect", set_dynamic_effect,
         schema=vol.Schema({vol.Required("effect"): vol.All(vol.Coerce(int), vol.Range(min=1, max=44))}))
