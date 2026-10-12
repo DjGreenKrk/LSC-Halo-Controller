@@ -6,6 +6,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from .codec import encode_segment
+from homeassistant.helpers.storage import Store
+from homeassistant.components import websocket_api
 
 DOMAIN = "lsc_halo_controller"
 _LOGGER = logging.getLogger(__name__)
@@ -19,6 +21,60 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     if opts is None:
         return True
     device_id = opts["device_id"]
+
+    store = Store(hass, 1, "lsc_halo_controller.presets")
+    presets = await store.async_load() or {}
+
+    @websocket_api.websocket_command({"type": "lsc_halo_controller/presets"})
+    @websocket_api.async_response
+    async def ws_presets(hass, connection, msg):
+        connection.send_result(msg["id"], presets)
+
+    websocket_api.async_register_command(hass, ws_presets)
+
+    async def save_preset(call):
+        name = call.data["name"].strip()
+        if not name or len(name) > 60:
+            raise vol.Invalid("Invalid preset name")
+        segments = call.data["segments"]
+        if len(segments) != 12:
+            raise vol.Invalid("Expected 12 segments")
+        normalized = []
+        for item in segments:
+            if item is None:
+                normalized.append(None)
+                continue
+            normalized.append({
+                "hue": vol.All(vol.Coerce(int), vol.Range(min=0, max=360))(item["hue"]),
+                "saturation": vol.All(vol.Coerce(int), vol.Range(min=0, max=1000))(item["saturation"]),
+                "brightness": vol.All(vol.Coerce(int), vol.Range(min=0, max=1000))(item["brightness"]),
+            })
+        presets[name] = normalized
+        await store.async_save(presets)
+
+    async def delete_preset(call):
+        presets.pop(call.data["name"], None)
+        await store.async_save(presets)
+
+    async def apply_preset(call):
+        segments = presets.get(call.data["name"])
+        if segments is None:
+            raise vol.Invalid("Unknown preset")
+        for index, item in enumerate(segments, 1):
+            if item is None:
+                continue
+            payload = encode_segment(index, item["hue"], item["saturation"], item["brightness"])
+            await hass.services.async_call("localtuya", "set_dp", {
+                "device_id": device_id, "dp": 61, "value": payload,
+            }, blocking=True)
+
+    hass.services.async_register(DOMAIN, "save_preset", save_preset,
+        schema=vol.Schema({vol.Required("name"): cv.string, vol.Required("segments"): list}))
+    hass.services.async_register(DOMAIN, "delete_preset", delete_preset,
+        schema=vol.Schema({vol.Required("name"): cv.string}))
+    hass.services.async_register(DOMAIN, "apply_preset", apply_preset,
+        schema=vol.Schema({vol.Required("name"): cv.string}))
+
 
     async def set_segment(call):
         if not hass.services.has_service("localtuya", "set_dp"):
