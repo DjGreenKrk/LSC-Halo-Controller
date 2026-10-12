@@ -188,8 +188,8 @@ class LSCHaloCard extends HTMLElement {
     root.querySelector("#presetName").value=this.presetName;
     root.querySelector("#presetName").addEventListener("input",e=>{this.presetName=e.target.value;});
     const names=Object.keys(this.presets);
-    root.querySelector("#presetSelect").value=String(names.indexOf(this.chosenPreset));
-    root.querySelector("#presetSelect").addEventListener("change",e=>{this.chosenPreset=names[Number(e.target.value)]||"";});
+    root.querySelector("#presetSelect").value=this.chosenPreset?String(names.indexOf(this.chosenPreset)):"";
+    root.querySelector("#presetSelect").addEventListener("change",e=>{this.chosenPreset=e.target.value===""?"":(names[Number(e.target.value)]||"");});
     for(const id of ["savePreset","applyPreset","deletePreset"])root.querySelector("#"+id).disabled=this.busy;
     root.querySelector("#savePreset").addEventListener("click",()=>this.savePreset());
     root.querySelector("#applyPreset").addEventListener("click",()=>this.applyPreset());
