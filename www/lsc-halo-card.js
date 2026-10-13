@@ -1,4 +1,4 @@
-/* LSC Halo Controller - experimental Lovelace card v0.7.0
+/* LSC Halo Controller - experimental Lovelace card v0.8.0
  * The card intentionally does not claim to read the actual segment colors.
  * Its state is only a local working canvas and is not synchronized across browsers.
  */
@@ -14,6 +14,7 @@ class LSCHaloCard extends HTMLElement {
     this.mode = "colour";
     this.solid = "#ff0000";
     this.displayOverride = null;
+    this.segmentDraft = null;
     this.presets = {};
     this.presetName = "";
     this.chosenPreset = "";
@@ -96,6 +97,7 @@ class LSCHaloCard extends HTMLElement {
         segment:i+1,hue:hsv.hue,saturation:hsv.saturation,brightness:Math.round(this.brightness*10)
       });
       this.colors[i]={color:this.paint,brightness:this.brightness};
+      this.segmentDraft=null;
       this.displayOverride = null;
       this.message=`Segment ${i+1}: polecenie wysłane. Brak potwierdzenia stanu fizycznego.`;
     }catch(e){this.message=`Błąd segmentu ${i+1}: ${e.message||String(e)}`;}
@@ -143,11 +145,11 @@ class LSCHaloCard extends HTMLElement {
           <text x="120" y="134" text-anchor="middle" fill="var(--secondary-text-color)" font-size="12">12 segmentów</text>
         </svg>
         <div class="panel">
-          <p><strong>Sterowanie Halo</strong></p>
+          <p><strong>Sterowanie Halo</strong> <small style="opacity:.7">v0.8.0</small></p>
           <p><button id="powerOn">Włącz</button> <button id="powerOff">Wyłącz</button></p>
           <label>Tryb <select id="mode"><option value="colour">Kolor</option><option value="scene">Sceny</option><option value="music">Muzyka</option></select></label>
           <label>Jednolity kolor <input id="solidColor" type="color"></label>
-          <p><button id="solidApply">Ustaw cały pierścień</button></p>
+          <p><button id="solidApply">Ustaw cały pierścień</button> <button id="restoreDraft">Przywróć projekt w edytorze</button></p>
           <hr><p><strong>Fabryczne efekty Tuya (44)</strong></p>
           <label>Efekt <select id="effectSelect">${LSCHaloCard.effects.map((name,i)=>`<option value="${i}">${i+1}. ${name}</option>`).join("")}</select></label>
           <p><button id="applyEffect">Uruchom efekt</button></p><p class="hint">Eksperymentalne mapowanie 1:1: kolejność nazw Tuya odpowiada kolejności przechwyconych DP56. Podgląd pierścienia nie odwzorowuje animacji.</p>
@@ -167,7 +169,7 @@ class LSCHaloCard extends HTMLElement {
           <label>Projekt <select id="presetSelect"><option value="">Wybierz…</option>${Object.keys(this.presets).map((name,i)=>`<option value="${i}">${name.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}</option>`).join("")}</select></label>
           <p><button id="applyPreset">Przywróć na lampie</button> <button id="deletePreset">Usuń</button></p>
           <p class="status" aria-live="polite"></p>
-          <p class="hint">Pierścień pokazuje ostatni kolor wysłany z tej karty lub roboczy projekt segmentów, nie odczyt fizycznego stanu lampy. Jednolity kolor nie kasuje projektu. Zmiany z innych aplikacji nie są synchronizowane.</p>
+          <p class="hint">Pierścień pokazuje roboczy stan edytora, nie odczyt fizycznego stanu lampy. Jednolity kolor aktualizuje wszystkie 12 segmentów w edytorze; poprzedni projekt można przywrócić lokalnie. Zmiany z innych aplikacji nie są synchronizowane.</p>
         </div>
       </div>
     </ha-card>`;
@@ -190,9 +192,19 @@ class LSCHaloCard extends HTMLElement {
       const hsv=this.hsv(this.solid);
       this.command("set_color",{...hsv,brightness:Math.round(this.brightness*10)},()=>{
         this.mode="colour";
-        this.displayOverride={color:this.solid,brightness:this.brightness};
-        // Preserve segment design, but display the last successful whole-ring command.
+        this.segmentDraft=this.colors.map(entry=>entry?{...entry}:null);
+        this.colors=Array.from({length:12},()=>({color:this.solid,brightness:this.brightness}));
+        this.displayOverride=null;
       });
+    });
+    root.querySelector("#restoreDraft").disabled=this.busy||!this.segmentDraft;
+    root.querySelector("#restoreDraft").addEventListener("click",()=>{
+      if(!this.segmentDraft)return;
+      this.colors=this.segmentDraft.map(entry=>entry?{...entry}:null);
+      this.segmentDraft=null;
+      this.displayOverride=null;
+      this.message="Przywrócono projekt w edytorze. Nie wysłano go do lampy.";
+      this.render();
     });
     root.querySelector("#effectSelect").value=String(this.selectedEffect);
     root.querySelector("#applyEffect").disabled=this.busy;
