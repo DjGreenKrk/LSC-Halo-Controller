@@ -63,3 +63,13 @@ title: Halo — edytor 12 segmentów
 **State caveat:** grey segments mean **unknown**, not off. The frontend only remembers colors successfully sent from this card during the current page session. It cannot reconstruct the lamp's full state from DP61, and other dashboards, browser sessions and the LSC app are not synchronized. Do not use this UI as a reliable representation of actual physical state. The backend currently sends one command per click.
 
 **Known limitation:** the card has no persistence, multi-segment batching, preset playback, or physical state feedback yet. Those features require separate design and testing.
+
+## Public experimental testing
+
+Only the LSC Smart Ceiling Light RGB+CCT (Frameless D29) is targeted; only individual writes to segments 6 and 7 have been confirmed on hardware. Back up your Home Assistant configuration and keep LocalTuya control available. Test one segment at a time and verify the actual lamp response. Other models, firmware versions and segments are not yet verified. Installation is manual, not a supported HACS distribution.
+
+Bug reports should include the HA/LocalTuya versions, exact lamp model/firmware, segment, sanitized input and actual result. Never post Tuya local keys, real device IDs, credentials, full Home Assistant configuration or unredacted logs.
+
+## License
+
+[MIT](LICENSE). Independent experimental integration; not affiliated with LSC, Tuya or Home Assistant.
