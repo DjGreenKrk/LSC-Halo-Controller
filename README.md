@@ -2,7 +2,7 @@
 
 Experimental Home Assistant custom integration for the 12-segment Halo of an LSC Smart Ceiling Light RGB+CCT (Frameless D29).
 
-**Status:** early MVP (v0.1.0). Confirmed: writing DP61 through `localtuya.set_dp` changes individual segments 6 and 7 without resetting the other segments. No device discovery, UI config flow or visual ring editor yet. Leave the existing LocalTuya Main CCT and Halo entities intact.
+**Status:** experimental MVP (integration manifest v0.1.0, Lovelace card v0.8.0). Confirmed: writing DP61 through `localtuya.set_dp` changes individual segments 6 and 7 without resetting the other segments. The current card includes a 12-segment editor, basic Halo controls, saved projects, and factory effect selectors. There is no device discovery or UI config flow. Leave the existing LocalTuya Main CCT and Halo entities intact.
 
 ## Installation (manual)
 
@@ -30,7 +30,7 @@ This produces the captured red-segment-6 DP61 payload `AAEADAEAAQPoA+iBBg==`. Se
 
 - This integration calls the existing LocalTuya service and does **not** open another connection to the lamp.
 - Manual DP61 updates appear to report the latest edit, **not** the full 12-segment state.
-- Static scenes: 22 observed DP61 values; dynamic scenes: 44 observed DP56 values. Playback UI is not implemented yet.
+- Static scenes: 22 observed DP61 values; dynamic scenes: 44 observed DP56 values. The current card exposes selectors for both collections; verify their real-device behavior before relying on them.
 - Musical variants remain unmapped.
 - Do not send unvalidated packets beyond the known 12-segment format.
 
@@ -45,12 +45,12 @@ python -m pytest -q
 
 Reverse engineered from locally observed Tuya DP status and two successful manual DP61 write tests. No credentials belong in this repository.
 
-## Interactive Lovelace ring (v0.2.0 experimental)
+## Interactive Lovelace ring (v0.8.0 experimental)
 
-The card is a separate frontend resource and uses the already installed `lsc_halo_controller.set_segment` action. **The Python backend does not need to be updated from v0.1.0 for this card.**
+The card is a separate frontend resource. Install the Python integration and card from the **same current source revision**; newer card functions depend on newer service implementations even though the manifest version remains v0.1.0.
 
 1. Copy `www/lsc-halo-card.js` from this repository to `/config/www/lsc-halo-card.js` on Home Assistant.
-2. In **Settings → Dashboards → Resources** add a **JavaScript module** at `/local/lsc-halo-card.js?v=2`. If Resources is hidden, enable advanced mode in your HA user profile.
+2. In **Settings → Dashboards → Resources** add a **JavaScript module** at `/local/lsc-halo-card.js?v=8`. If Resources is hidden, enable advanced mode in your HA user profile.
 3. Add a **Manual** card to a dashboard:
 
 ```yaml
@@ -60,9 +60,9 @@ title: Halo — edytor 12 segmentów
 
 4. Pick a color and brightness, then click a segment to paint it. The button also paints the currently selected segment.
 
-**State caveat:** grey segments mean **unknown**, not off. The frontend only remembers colors successfully sent from this card during the current page session. It cannot reconstruct the lamp's full state from DP61, and other dashboards, browser sessions and the LSC app are not synchronized. Do not use this UI as a reliable representation of actual physical state. The backend currently sends one command per click.
+**State caveat:** grey segments mean **unknown**, not off. The frontend tracks its own edit state and can load named projects stored by Home Assistant; these are not verified physical device state. It cannot reconstruct the lamp's full state from DP61, and other dashboards, browser sessions and the LSC app are not synchronized. Do not use this UI as a reliable representation of actual physical state.
 
-**Known limitation:** the card has no persistence, multi-segment batching, preset playback, or physical state feedback yet. Those features require separate design and testing.
+**Known limitations:** named project persistence and playback, whole-ring color changes, and factory scene selectors are implemented but experimental. There is no reliable physical state feedback or cross-client synchronization. Verify the lamp response and use the existing LocalTuya entities to recover if necessary.
 
 ## Public experimental testing
 
